@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0 - 2026-08-15
+
+- Remove framework-rendered Pro offers; Popup Maker Core is now the sole renderer and decision-maker.
+- Register optional `pro_feature` metadata with Core using only local plugin identifiers.
+- Keep the bundled Core catalog authoritative so old extensions do not need an update.
+
 ## 1.0.6 - 2026-05-27
 
 - Use "+" instead of "plus" in Pro panel upsell copy.
