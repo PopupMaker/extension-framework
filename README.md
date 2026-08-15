@@ -31,7 +31,7 @@ Releases are tagged semver (`v1.0.0`, etc.).
 - `Plugin\Core` — container bootstrap, `$this->core`, extension registration, license init
 - `Services\License` — wraps `PUM_Extension_License`
 - `Controllers\Assets` — DEWP/webpack asset registration from config
-- `Controllers\Admin\ProUpsell` — Pro migration upsell when Pro is not active
+- local Pro-feature metadata registration for Core-owned legacy guidance
 - `Plugin\Controller` — controller base
 
 ## Extension config keys
@@ -39,8 +39,16 @@ Releases are tagged semver (`v1.0.0`, etc.).
 | Key | Purpose |
 |-----|---------|
 | `asset_packages` | Webpack package definitions for `Assets` controller |
-| `pro_upsell.feature_name` | Feature name in admin notice copy |
-| `pro_upsell.utm_medium` | UTM medium for `generate_upgrade_url()` |
+| `pro_feature.slug` | Stable Core legacy-catalog key; defaults to the extension slug |
+| `pro_feature.feature_name` | Customer-facing feature name registered with Core |
+| `pro_feature.priority` | Optional aggregation order |
+| `pro_feature.plugin_basenames` | Optional historical basenames in addition to the current basename |
+| `pro_feature.license_shortnames` | Optional historical local license option prefixes |
+| `pro_feature.classes` / `constants` | Optional stable identifiers for active old versions |
+
+The framework does not render offers or fetch offer data. Popup Maker Core owns
+the bundled backwards-compatibility catalog, local state decisions, rendering,
+and dismissal storage. The old `pro_upsell` config key is intentionally ignored.
 
 Standard plugin keys (`slug`, `edd_id`, `name`, `version`, `text_domain`, `basename`, etc.) are required.
 

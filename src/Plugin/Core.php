@@ -7,7 +7,6 @@
 
 namespace PopupMaker\ExtensionFramework\Plugin;
 
-use PopupMaker\ExtensionFramework\Controllers\Admin\ProUpsell;
 use PopupMaker\ExtensionFramework\Controllers\Assets;
 use PopupMaker\ExtensionFramework\Services\License;
 
@@ -27,6 +26,7 @@ abstract class Core extends \PopupMaker\Plugin\Extension {
 		parent::__construct( $config );
 
 		add_filter( 'pum_enabled_extensions', [ $this, 'register_extension' ] );
+		add_filter( 'popup_maker/legacy_extension_catalog', [ $this, 'register_pro_feature_metadata' ] );
 		add_action( 'init', [ $this, 'load_textdomain' ] );
 
 		$this->get( 'license' )->init();
@@ -64,28 +64,9 @@ abstract class Core extends \PopupMaker\Plugin\Extension {
 	 * @return array<string, \PopupMaker\Interfaces\Controller>
 	 */
 	protected function framework_controllers() {
-		$controllers = [
+		return [
 			'Assets' => new Assets( $this ),
 		];
-
-		if ( $this->should_register_pro_upsell() ) {
-			$controllers['Admin\\ProUpsell'] = new ProUpsell( $this );
-		}
-
-		return $controllers;
-	}
-
-	/**
-	 * Whether to register the Pro migration upsell controller.
-	 *
-	 * @return bool
-	 */
-	protected function should_register_pro_upsell() {
-		if ( ! $this->offsetExists( 'pro_upsell' ) ) {
-			return true;
-		}
-
-		return false !== $this->get( 'pro_upsell' );
 	}
 
 	/**
@@ -105,6 +86,90 @@ abstract class Core extends \PopupMaker\Plugin\Extension {
 		$extensions[ $this->get( 'slug' ) ] = true;
 
 		return $extensions;
+	}
+
+	/**
+	 * Register local feature metadata for Core-owned Legacy to Pro guidance.
+	 *
+	 * The framework intentionally does not render offers. Core supplies the
+	 * bundled backwards-compatibility catalog and remains the sole renderer and
+	 * decision-maker. This registration only enhances Core's local identifiers
+	 * when an updated extension is available.
+	 *
+	 * @param array<string,array<string,mixed>> $catalog Core catalog.
+	 * @return array<string,array<string,mixed>>
+	 */
+	public function register_pro_feature_metadata( $catalog ) {
+		if ( ! is_array( $catalog ) ) {
+			$catalog = [];
+		}
+
+		if ( ! $this->offsetExists( 'pro_feature' ) || false === $this->get( 'pro_feature' ) ) {
+			return $catalog;
+		}
+
+		$config       = (array) $this->get( 'pro_feature' );
+		$slug         = sanitize_key( isset( $config['slug'] ) ? $config['slug'] : $this->get( 'slug' ) );
+		$feature_name = isset( $config['feature_name'] )
+			? trim( wp_strip_all_tags( (string) $config['feature_name'] ) )
+			: trim( wp_strip_all_tags( (string) $this->get( 'name' ) ) );
+
+		if ( '' === $slug || '' === $feature_name ) {
+			return $catalog;
+		}
+
+		$record = isset( $catalog[ $slug ] ) && is_array( $catalog[ $slug ] )
+			? $catalog[ $slug ]
+			: [];
+
+		$record['feature_name'] = $feature_name;
+		$record['priority']     = isset( $config['priority'] )
+			? (int) $config['priority']
+			: (int) ( $record['priority'] ?? 50 );
+
+		$arrays = [
+			'plugin_basenames'   => array_merge(
+				[ (string) $this->get( 'basename' ) ],
+				(array) ( $config['plugin_basenames'] ?? [] )
+			),
+			'license_shortnames' => array_merge(
+				[ $this->get_license_shortname( (string) $this->get( 'name' ) ) ],
+				(array) ( $config['license_shortnames'] ?? [] )
+			),
+			'classes'            => (array) ( $config['classes'] ?? [] ),
+			'constants'          => (array) ( $config['constants'] ?? [] ),
+		];
+
+		foreach ( $arrays as $key => $values ) {
+			$record[ $key ] = array_values(
+				array_unique(
+					array_filter(
+						array_merge( (array) ( $record[ $key ] ?? [] ), $values ),
+						'is_string'
+					)
+				)
+			);
+		}
+
+		$catalog[ $slug ] = $record;
+
+		return $catalog;
+	}
+
+	/**
+	 * Build the historical Core extension-license option prefix.
+	 *
+	 * @param string $item_name Extension/EDD item name.
+	 * @return string
+	 */
+	private function get_license_shortname( $item_name ) {
+		$normalized = preg_replace(
+			'/[^a-zA-Z0-9_\s]/',
+			'',
+			str_replace( ' ', '_', strtolower( $item_name ) )
+		);
+
+		return 'popmake_' . (string) $normalized;
 	}
 
 	/**
